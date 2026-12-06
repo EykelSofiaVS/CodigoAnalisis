@@ -450,11 +450,73 @@
     });
   });
 
+  /* Administrative role permissions (demo only). Each role has its own catalog. */
+  const roleCatalog = {
+    Estudiante: ["Consultar cursos propios", "Acceder a contenidos y materiales", "Consultar y entregar tareas", "Consultar calificaciones y retroalimentación", "Acceder a autoestudio"],
+    Profesor: ["Consultar grupos y estudiantes asignados", "Registrar y modificar clases", "Publicar materiales y grabaciones", "Crear tareas", "Consultar entregas", "Calificar y registrar retroalimentación"],
+    Administrador: ["Gestionar usuarios", "Gestionar cursos", "Gestionar solicitudes de matrícula", "Asignar roles", "Administrar permisos"]
+  };
+  const rolePermissions = {};
+  Object.keys(roleCatalog).forEach(function (role) {
+    rolePermissions[role] = Object.fromEntries(roleCatalog[role].map(function (permission) { return [permission, true]; }));
+  });
+  const roleForm = document.querySelector("[data-role-permissions]");
+  function renderRolePermissions(role) {
+    if (!roleForm || !roleCatalog[role]) return;
+    const list = roleForm.querySelector("[data-role-permission-list]");
+    list.replaceChildren();
+    roleCatalog[role].forEach(function (permission) {
+      const label = document.createElement("label");
+      label.className = "role-permission-row";
+      const text = document.createElement("span");
+      text.textContent = permission;
+      const select = document.createElement("select");
+      select.dataset.permission = permission;
+      select.setAttribute("aria-label", permission);
+      select.add(new Option("Activado", "active"));
+      select.add(new Option("Desactivado", "inactive"));
+      select.value = rolePermissions[role][permission] ? "active" : "inactive";
+      label.append(text, select);
+      list.appendChild(label);
+    });
+  }
+  function renderPermissionTable() {
+    const body = document.querySelector("#view-permisos tbody");
+    if (!body) return;
+    body.replaceChildren();
+    const roles = Object.keys(roleCatalog);
+    roles.forEach(function (owner) {
+      roleCatalog[owner].forEach(function (permission) {
+        const row = body.insertRow();
+        row.insertCell().textContent = permission;
+        roles.forEach(function (role) {
+          const cell = row.insertCell();
+          const applies = role === owner;
+          const enabled = applies && rolePermissions[role][permission];
+          cell.textContent = enabled ? "Activado" : (applies ? "Desactivado" : "—");
+          cell.className = enabled ? "yes" : (applies ? "permission-off" : "");
+          if (!applies) cell.setAttribute("aria-label", "No aplica al rol");
+        });
+      });
+    });
+  }
+  if (roleForm) {
+    roleForm.elements.role.addEventListener("change", function () { renderRolePermissions(this.value); });
+    roleForm.querySelector("[data-cancel-role]").addEventListener("click", function () {
+      roleForm.closest(".modal-backdrop").classList.remove("open");
+    });
+    renderPermissionTable();
+  }
+
   /* Reusable modal open/close behavior. */
   document.querySelectorAll("[data-open-modal]").forEach(function (trigger) {
     trigger.addEventListener("click", function () {
       const modal = document.getElementById(trigger.dataset.openModal);
       if (modal) {
+        if (modal.id === "role-modal" && roleForm) {
+          roleForm.elements.role.value = trigger.dataset.configureRole || "Estudiante";
+          renderRolePermissions(roleForm.elements.role.value);
+        }
         modal.classList.add("open");
         const first = modal.querySelector("input, select, textarea, button");
         if (first) first.focus();
@@ -475,10 +537,20 @@
       event.preventDefault();
       if (!form.reportValidity()) return;
       const modal = form.closest(".modal-backdrop");
-      if (form.matches("[data-admin-edit]")) {
+      if (form.matches("[data-role-permissions]")) {
+        const role = form.elements.role.value;
+        form.querySelectorAll("[data-permission]").forEach(function (select) {
+          rolePermissions[role][select.dataset.permission] = select.value === "active";
+        });
+        renderPermissionTable();
+        showToast("Permisos de " + role + " actualizados correctamente.");
+        modal.classList.remove("open");
+        return;
+      } else if (form.matches("[data-admin-edit]")) {
         if (editingAdminRow) {
           editingAdminRow.cells[0].textContent = form.elements.displayName.value.trim();
           editingAdminRow.cells[1].textContent = form.elements.detail.value.trim();
+          refreshTable(editingAdminRow);
         }
         editingAdminRow = null;
       } else if (modal && modal.id === "user-modal") {
@@ -489,12 +561,14 @@
         });
         const statusCell = row.insertCell();
         const status = document.createElement("span");
-        status.className = "status status-submitted";
-        status.textContent = "Activo";
+        status.className = "status";
         statusCell.appendChild(status);
         const actions = row.insertCell();
-        actions.innerHTML = '<button class="text-button" data-edit-row>Editar</button> · <button class="text-button" data-delete-row>Desactivar</button>';
+        actions.innerHTML = '<button class="text-button" data-edit-row>Editar</button> · <button class="text-button" data-toggle-status></button>';
+        setAdminRowStatus(row, values.get("status") || "Activo");
         bindAdminRowActions(row);
+        updateUserCount();
+        refreshTable(row);
       } else if (modal && modal.id === "course-modal") {
         const values = new FormData(form);
         const row = document.querySelector("#view-cursos .searchable-table tbody").insertRow();
@@ -503,12 +577,13 @@
         });
         const statusCell = row.insertCell();
         const status = document.createElement("span");
-        status.className = "status status-submitted";
-        status.textContent = "Activo";
+        status.className = "status";
         statusCell.appendChild(status);
         const actions = row.insertCell();
-        actions.innerHTML = '<button class="text-button" data-edit-row>Editar</button> · <button class="text-button" data-delete-row>Eliminar</button>';
+        actions.innerHTML = '<button class="text-button" data-edit-row>Editar</button> · <button class="text-button" data-toggle-status></button>';
+        setAdminRowStatus(row, values.get("status") || "Activo");
         bindAdminRowActions(row);
+        refreshTable(row);
       }
       showToast(form.dataset.success || "Cambios guardados correctamente.");
       if (modal) modal.classList.remove("open");
@@ -558,7 +633,8 @@
     });
   });
 
-  /* Lightweight client-side tables: search, role/status filtering, and demo row actions. */
+  /* Lightweight client-side tables: search, exact role/status filters and demo actions. */
+  const tableFilters = new Map();
   document.querySelectorAll(".portal-view").forEach(function (view) {
     const search = view.querySelector(".table-search");
     const filter = view.querySelector(".table-filter");
@@ -569,26 +645,96 @@
       const selected = filter ? filter.value.toLowerCase() : "";
       table.querySelectorAll("tbody tr").forEach(function (row) {
         const matchesText = row.textContent.toLowerCase().indexOf(query) !== -1;
-        const matchesFilter = !selected || row.textContent.toLowerCase().indexOf(selected) !== -1;
+        let matchesFilter = !selected;
+        if (selected) {
+          if (view.id === "view-usuarios") {
+            matchesFilter = row.cells[2].textContent.trim().toLowerCase() === selected;
+          } else if (view.id === "view-cursos" || view.id === "view-solicitudes") {
+            const status = row.querySelector(".status");
+            matchesFilter = Boolean(status && status.textContent.trim().toLowerCase() === selected);
+          } else {
+            matchesFilter = row.textContent.toLowerCase().indexOf(selected) !== -1;
+          }
+        }
         row.hidden = !(matchesText && matchesFilter);
       });
     }
+    tableFilters.set(view, filterRows);
     if (search) search.addEventListener("input", filterRows);
     if (filter) filter.addEventListener("change", filterRows);
   });
+  function refreshTable(row) {
+    const filterRows = tableFilters.get(row.closest(".portal-view"));
+    if (filterRows) filterRows();
+  }
+  function updateUserCount() {
+    const count = document.querySelector("[data-admin-user-count]");
+    if (count) count.textContent = "Mostrando " + document.querySelectorAll("#view-usuarios tbody tr").length + " usuarios de demostración";
+  }
+  function setAdminRowStatus(row, state) {
+    const status = row.querySelector(".status");
+    const button = row.querySelector("[data-toggle-status]");
+    if (!status || !button) return;
+    const active = state === "Activo";
+    status.textContent = active ? "Activo" : "Inactivo";
+    status.className = "status " + (active ? "status-submitted" : "status-late");
+    button.textContent = active ? "Desactivar" : "Activar";
+    button.classList.toggle("action-danger", active);
+  }
+  /* Confirmación visual exclusiva de las acciones administrativas. */
+function confirmAdminAction(options) {
+    const dialog = document.getElementById("confirm-modal");
+
+    if (!dialog || dialog.open) return Promise.resolve(false);
+
+    const accept = dialog.querySelector("[data-confirm-accept]");
+
+    dialog.querySelector("[data-confirm-title]").textContent = options.title;
+
+    dialog.querySelector("[data-confirm-message]").textContent = options.message;
+
+    dialog.querySelector("[data-confirm-icon]").textContent = options.danger ? "!" : "✓";
+
+    dialog.dataset.danger = String(options.danger);
+
+    accept.textContent = options.confirmText;
+
+    accept.className = "button " + (
+        options.danger ? "admin-confirm-danger" : "button-primary"
+    );
+
+    dialog.returnValue = "cancel";
+
+    return new Promise(function (resolve) {
+        dialog.addEventListener("close", function () {
+            resolve(dialog.returnValue === "accept");
+        }, { once: true });
+
+        dialog.showModal();
+    });
+}
   function bindAdminRowActions(row) {
-    row.querySelectorAll("[data-delete-row]").forEach(function (button) {
-      button.addEventListener("click", function () {
-      const row = button.closest("tr");
-      if (!row) return;
-      const cell = row.querySelector("td:nth-child(4)");
-      if (cell && cell.querySelector(".status")) {
-        cell.querySelector(".status").textContent = "Inactivo";
-        cell.querySelector(".status").className = "status status-late";
-      } else {
-        row.remove();
-      }
-      showToast("Registro actualizado en la vista de demostración.");
+    row.querySelectorAll("[data-toggle-status]").forEach(function (button) {
+      const status = row.querySelector(".status");
+      if (!status) return;
+      setAdminRowStatus(row, status.textContent.trim());
+     button.addEventListener("click", async function () {
+        const next = status.textContent.trim() === "Activo" ? "Inactivo" : "Activo";
+        const action = next === "Activo" ? "activar" : "desactivar";
+        const kind = row.closest("#view-usuarios") ? "usuario" : "curso";
+       if (!(await confirmAdminAction({
+    title: (next === "Activo" ? "Activar " : "Desactivar ") + kind,
+
+    message: "¿Deseas " + action + " el " + kind +
+        " «" + row.cells[0].textContent.trim() + "»?",
+
+    confirmText: next === "Activo" ? "Sí, activar" : "Sí, desactivar",
+
+    danger: next !== "Activo"
+}))) return;
+        setAdminRowStatus(row, next);
+        refreshTable(row);
+        showToast((kind === "usuario" ? "Usuario" : "Curso") + (next === "Activo" ? " activado" : " desactivado") + " correctamente.");
       });
     });
     row.querySelectorAll("[data-edit-row]").forEach(function (button) {
@@ -604,17 +750,53 @@
     });
   }
   document.querySelectorAll(".searchable-table tbody tr").forEach(bindAdminRowActions);
-  document.querySelectorAll("[data-approve]").forEach(function (button) {
-    button.addEventListener("click", function () {
+  function updatePendingCount() {
+    const pending = Array.from(document.querySelectorAll("#view-solicitudes tbody .status")).filter(function (status) { return status.textContent.trim() === "Pendiente"; }).length;
+    const badge = document.querySelector('[data-target="solicitudes"] .nav-badge');
+    const metric = document.querySelector("[data-pending-count]");
+    if (badge) badge.textContent = pending;
+    if (metric) metric.textContent = pending;
+  }
+  document.querySelectorAll("[data-request-state]").forEach(function (button) {
+   button.addEventListener("click", async function () {
       const row = button.closest("tr");
       const status = row && row.querySelector(".status");
-      if (status) {
-        status.textContent = "Aprobada";
-        status.className = "status status-submitted";
-        button.textContent = "Aprobada";
-        button.disabled = true;
-        showToast("Solicitud aprobada en la vista de demostración.");
+      if (!status || status.textContent.trim() !== "Pendiente") return;
+      const next = button.dataset.requestState;
+      if (next === "Aprobada") {
+        const course = Array.from(document.querySelectorAll("#view-cursos tbody tr")).find(function (item) { return item.cells[0].textContent.trim() === row.cells[2].textContent.trim(); });
+        if (!course || course.querySelector(".status").textContent.trim() !== "Activo") {
+          showToast("No se puede aprobar: el curso no está activo.", "error");
+          return;
+        }
+        const duplicate = Array.from(document.querySelectorAll("#view-solicitudes tbody tr")).some(function (item) {
+          return item !== row && item.cells[1].textContent.trim().toLowerCase() === row.cells[1].textContent.trim().toLowerCase() && item.cells[2].textContent.trim() === row.cells[2].textContent.trim() && item.querySelector(".status").textContent.trim() === "Aprobada";
+        });
+        if (duplicate) { showToast("Ya existe una solicitud aprobada para ese correo y curso.", "error"); return; }
       }
+      if (!(await confirmAdminAction({
+    title: next === "Aprobada" ? "Aprobar solicitud" : "Rechazar solicitud",
+
+    message: "¿Deseas " +
+        (next === "Aprobada" ? "aprobar" : "rechazar") +
+        " la solicitud de «" + row.cells[0].textContent.trim() + "»?",
+
+    confirmText: next === "Aprobada" ? "Sí, aprobar" : "Sí, rechazar",
+
+    danger: next !== "Aprobada"
+}))) return;
+      status.textContent = next;
+      status.className = "status " + (next === "Aprobada" ? "status-submitted" : "status-late");
+      button.closest("td").textContent = "Procesada";
+      document.querySelectorAll("#view-inicio tbody tr").forEach(function (recent) {
+        if (recent.cells[0].textContent.trim() === row.cells[0].textContent.trim() && recent.cells[1].textContent.trim() === row.cells[2].textContent.trim()) {
+          const recentStatus = recent.querySelector(".status");
+          if (recentStatus) { recentStatus.textContent = next; recentStatus.className = status.className; }
+        }
+      });
+      updatePendingCount();
+      refreshTable(row);
+      showToast("Solicitud " + next.toLowerCase() + " correctamente.");
     });
   });
   document.querySelectorAll("[data-show-students]").forEach(function (button) {

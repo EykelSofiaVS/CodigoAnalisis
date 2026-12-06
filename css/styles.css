@@ -491,3 +491,40 @@ td:first-child { color: #303b33; font-weight: 500; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Administrative prototype: reversible states and role permission selector. */
+.action-danger { color: #a14c43; }
+.action-danger:hover { color: #7d312b; }
+.role-help { margin: 8px 0; font-size: .82rem; }
+.role-permission-list { display: grid; gap: 7px; }
+.role-permission-list .role-permission-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 145px); align-items: center; gap: 10px; margin: 0; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.role-permission-row select { margin: 0; padding: 8px; font-size: .82rem; }
+.role-form-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.permission-off { color: #a14c43; }
+@media (max-width: 420px) { .role-permission-list .role-permission-row { grid-template-columns: 1fr; gap: 4px; } }
+
+/* Confirmaciones administrativas: estilos limitados al nuevo diálogo. */
+.admin-confirm-dialog {
+  width: min(calc(100% - 32px), 440px);
+  margin: auto;
+  border: 0;
+  color: var(--ink);
+}
+.admin-confirm-dialog::backdrop { background: rgba(18, 30, 24, .55); }
+.admin-confirm-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 18px;
+  border-radius: 50%;
+  background: #e7f1ec;
+  color: var(--emerald);
+  font-size: 28px;
+  font-weight: 700;
+}
+.admin-confirm-dialog[data-danger="true"] .admin-confirm-icon { background: #faece9; color: #a14c43; }
+.admin-confirm-dialog .admin-confirm-message { margin: 12px 0 24px; color: var(--muted); font-size: .95rem; line-height: 1.6; overflow-wrap: anywhere; }
+.admin-confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.admin-confirm-dialog .admin-confirm-danger { background: #a14c43; color: #fff; }
+.admin-confirm-dialog .admin-confirm-danger:hover { background: #7d312b; }
