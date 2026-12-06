@@ -248,6 +248,200 @@
       panel.querySelectorAll(".lesson-resource").forEach(function (item) { item.classList.toggle("active", item.id === "lesson-" + resource); });
     });
   });
+
+  const studyVideo = document.querySelector(".study-video");
+  if (studyVideo) {
+    const videoFrame = document.createElement("iframe");
+    videoFrame.className = "video-player study-video";
+    videoFrame.src = "https://www.youtube-nocookie.com/embed/ecF1y2bI2T4?rel=0";
+    videoFrame.title = "Learn How To Talk About Your Daily Routine in English - Bob the Canadian";
+    videoFrame.loading = "lazy";
+    videoFrame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+    videoFrame.allowFullscreen = true;
+    studyVideo.replaceWith(videoFrame);
+    const caption = document.querySelector("#lesson-video .resource-caption");
+    if (caption) {
+      caption.querySelector("h2").textContent = "Talk about your daily routine";
+      caption.querySelector(".muted").textContent = "Lección de inglés · Bob the Canadian";
+    }
+  }
+
+  const audioResource = document.querySelector(".audio-resource");
+  if (audioResource) {
+    audioResource.innerHTML = '<span class="resource-icon">♫</span><span class="tag">AUDIO · INGLÉS</span><h2>A day in my life</h2><p>Escucha una breve lección sobre la rutina diaria y repite las frases clave.</p><div class="audio-actions"><button class="button button-primary button-small" type="button" data-audio-play>▶ Escuchar</button><button class="button button-outline button-small" type="button" data-audio-pause>Pausar</button><button class="text-button" type="button" data-audio-stop>Detener</button></div><p class="audio-status muted" aria-live="polite">Listo para escuchar.</p><div class="audio-transcript"><b>Transcripción</b><p>I usually wake up at seven o’clock. I have breakfast at seven thirty. Then I go to work and start at nine. In the evening, I study English and read a book. What do you do every day?</p></div>';
+    const audioScript = "I usually wake up at seven o'clock. I have breakfast at seven thirty. Then I go to work and start at nine. In the evening, I study English and read a book. What do you do every day?";
+    const audioStatus = audioResource.querySelector(".audio-status");
+    let activeUtterance = null;
+    audioResource.querySelector("[data-audio-play]").addEventListener("click", function () {
+      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+        audioStatus.textContent = "Este navegador no admite la reproducción de audio.";
+        showToast("Este navegador no admite la reproducción de audio.", "error");
+        return;
+      }
+      activeUtterance = null;
+      window.speechSynthesis.cancel();
+      const utterance = new window.SpeechSynthesisUtterance(audioScript);
+      utterance.lang = "en-US";
+      utterance.rate = 0.88;
+      const englishVoice = window.speechSynthesis.getVoices().find(function (voice) { return voice.lang.toLowerCase().indexOf("en") === 0; });
+      if (englishVoice) utterance.voice = englishVoice;
+      activeUtterance = utterance;
+      utterance.onend = function () {
+        if (activeUtterance !== utterance) return;
+        activeUtterance = null;
+        audioStatus.textContent = "Audio finalizado. Presiona Escuchar para volver a reproducirlo.";
+      };
+      utterance.onerror = function () {
+        if (activeUtterance !== utterance) return;
+        activeUtterance = null;
+        audioStatus.textContent = "No se pudo completar la reproducción.";
+        showToast("No fue posible reproducir el audio.", "error");
+      };
+      audioStatus.textContent = "Reproduciendo audio en inglés...";
+      window.speechSynthesis.speak(utterance);
+    });
+    audioResource.querySelector("[data-audio-pause]").addEventListener("click", function () {
+      if (window.speechSynthesis && window.speechSynthesis.speaking) {
+        if (window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+          audioStatus.textContent = "Reproduciendo audio en inglés...";
+        } else {
+          window.speechSynthesis.pause();
+          audioStatus.textContent = "Audio pausado.";
+        }
+      }
+    });
+    audioResource.querySelector("[data-audio-stop]").addEventListener("click", function () {
+      activeUtterance = null;
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+      audioStatus.textContent = "Audio detenido.";
+    });
+    window.addEventListener("pagehide", function () {
+      activeUtterance = null;
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+    });
+  }
+
+  const studentPortal = document.querySelector('.portal-page[data-portal="student"]');
+  if (studentPortal) {
+    studentPortal.querySelectorAll('a[href="matricula.html"]').forEach(function (link) {
+      link.target = "_blank";
+      link.rel = "noopener";
+    });
+    const recordingsView = studentPortal.querySelector("#view-grabaciones");
+    const oldVideo = recordingsView && recordingsView.querySelector("video.video-player");
+    if (oldVideo) {
+      const videoFrame = document.createElement("iframe");
+      videoFrame.className = "video-player recording-embed";
+      videoFrame.title = "Daily routine English lesson";
+      videoFrame.loading = "lazy";
+      videoFrame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+      videoFrame.allowFullscreen = true;
+      oldVideo.replaceWith(videoFrame);
+
+      const videoTitle = recordingsView.querySelector(".panel-wide h3");
+      const videoDetails = recordingsView.querySelector(".panel-wide .muted");
+      const library = recordingsView.querySelector(".dashboard-grid > .panel:not(.panel-wide)");
+      const recordings = [
+        { id: "ecF1y2bI2T4", title: "My daily routine: Talk about your day", course: "Inglés Básico · 45 min · 10 oct 2025", category: "Rutinas", teacher: "Bob the Canadian" },
+        { id: "dAz3UmAKvDU", title: "Present simple: Everyday activities", course: "Inglés Básico · 32 min · 8 oct 2025", category: "Gramática", teacher: "Bob the Canadian" },
+        { id: "bq6GBbh3uhU", title: "Daily routine: Easy English conversation", course: "Speaking Lab · 18 min · 5 oct 2025", category: "Conversación", teacher: "BBC Learning English" },
+        { id: "99XSZHP0Wgk", title: "Our daily routines: Class lesson", course: "Inglés Básico · 40 min · 2 oct 2025", category: "Rutinas", teacher: "Bob the Canadian" },
+        { id: "xap9JJYFx5Y", title: "Morning routines: Present simple", course: "Inglés Básico · 22 min · 28 sep 2025", category: "Gramática", teacher: "English With Presence" },
+        { id: "3Mhoq1zfnYE", title: "Talk about your day in English", course: "Speaking Lab · 26 min · 24 sep 2025", category: "Conversación", teacher: "Mr. English Channel" }
+      ];
+
+      if (library) {
+        library.innerHTML = '<h2>Explorar grabaciones</h2><div class="filter-row recording-filters"><input type="search" placeholder="Buscar clase..." aria-label="Buscar grabación" data-recording-search><select aria-label="Filtrar por tema" data-recording-filter><option value="">Todos los temas</option><option>Rutinas</option><option>Gramática</option><option>Conversación</option></select></div><p class="recording-count muted" aria-live="polite"></p><div class="recording-list" data-recording-list></div><div class="recording-navigation"><button class="button button-outline button-small" type="button" data-recording-prev>← Anterior</button><button class="button button-outline button-small" type="button" data-recording-next>Siguiente →</button></div>';
+        const recordingList = library.querySelector("[data-recording-list]");
+        const countLabel = library.querySelector(".recording-count");
+        const searchField = library.querySelector("[data-recording-search]");
+        const categoryFilter = library.querySelector("[data-recording-filter]");
+        const previousButton = library.querySelector("[data-recording-prev]");
+        const nextButton = library.querySelector("[data-recording-next]");
+        let visibleRecordings = recordings.slice();
+        let selectedRecording = recordings[0];
+        const recordingButtons = recordings.map(function (recording) {
+          const button = document.createElement("button");
+          button.className = "recording-item";
+          button.type = "button";
+          button.setAttribute("aria-pressed", "false");
+          const icon = document.createElement("span");
+          icon.className = "recording-play-icon";
+          icon.textContent = "▷";
+          const content = document.createElement("span");
+          const title = document.createElement("b");
+          title.textContent = recording.title;
+          const metadata = document.createElement("small");
+          metadata.textContent = recording.category + " · " + recording.teacher;
+          content.appendChild(title);
+          content.appendChild(metadata);
+          button.appendChild(icon);
+          button.appendChild(content);
+          button.addEventListener("click", function () { selectRecording(recording); });
+          recordingList.appendChild(button);
+          return { recording: recording, button: button };
+        });
+
+        function selectRecording(recording) {
+          selectedRecording = recording;
+          if (recordingsView.classList.contains("active") || recordingsView.dataset.visited === "true") {
+            videoFrame.src = "https://www.youtube-nocookie.com/embed/" + recording.id + "?rel=0";
+          }
+          videoFrame.title = recording.title + " - " + recording.teacher;
+          if (videoTitle) videoTitle.textContent = recording.title;
+          if (videoDetails) videoDetails.textContent = recording.course + " · " + recording.teacher;
+          recordingButtons.forEach(function (item) {
+            const active = item.recording === recording;
+            item.button.classList.toggle("active", active);
+            item.button.setAttribute("aria-pressed", String(active));
+          });
+          updateRecordingNavigation();
+        }
+
+        function updateRecordingNavigation() {
+          const selectedIndex = visibleRecordings.indexOf(selectedRecording);
+          countLabel.textContent = visibleRecordings.length
+            ? "Clase " + (selectedIndex < 0 ? 1 : selectedIndex + 1) + " de " + visibleRecordings.length
+            : "No se encontraron grabaciones.";
+          previousButton.disabled = visibleRecordings.length < 2;
+          nextButton.disabled = visibleRecordings.length < 2;
+        }
+
+        function filterRecordings() {
+          const query = searchField.value.trim().toLocaleLowerCase();
+          const category = categoryFilter.value;
+          visibleRecordings = recordings.filter(function (recording) {
+            const searchText = (recording.title + " " + recording.teacher + " " + recording.category).toLocaleLowerCase();
+            return (!query || searchText.indexOf(query) !== -1) && (!category || recording.category === category);
+          });
+          recordingButtons.forEach(function (item) {
+            item.button.hidden = visibleRecordings.indexOf(item.recording) === -1;
+          });
+          if (visibleRecordings.indexOf(selectedRecording) === -1 && visibleRecordings.length) selectRecording(visibleRecordings[0]);
+          updateRecordingNavigation();
+        }
+
+        function moveRecording(step) {
+          if (visibleRecordings.length < 2) return;
+          const index = visibleRecordings.indexOf(selectedRecording);
+          selectRecording(visibleRecordings[(index + step + visibleRecordings.length) % visibleRecordings.length]);
+        }
+
+        searchField.addEventListener("input", filterRecordings);
+        categoryFilter.addEventListener("change", filterRecordings);
+        previousButton.addEventListener("click", function () { moveRecording(-1); });
+        nextButton.addEventListener("click", function () { moveRecording(1); });
+        const recordingsLink = studentPortal.querySelector('.sidebar-nav [data-target="grabaciones"]');
+        if (recordingsLink) recordingsLink.addEventListener("click", function () {
+          recordingsView.dataset.visited = "true";
+          selectRecording(selectedRecording);
+        });
+        selectRecording(selectedRecording);
+      }
+    }
+  }
+
   document.querySelectorAll("[data-mark-complete]").forEach(function (button) {
     button.addEventListener("click", function () {
       button.textContent = "✓ Lección completada";
